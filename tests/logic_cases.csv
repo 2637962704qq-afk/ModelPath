@@ -1,0 +1,18 @@
+purpose,structure,outcome,dynamics,causal_design,panel_strategy,expected_primary
+association,cross_sectional,continuous,ar,none,,OLS / Multiple OLS
+prediction,cross_sectional,binary,ar,none,,"Compare LPM, Logit, and Probit"
+association,cross_sectional,ordered,ar,none,,Ordered Logit / Cumulative Link Model
+prediction,time_series,continuous,ar,none,,Autoregressive model
+prediction,time_series,continuous,fdl,none,,Finite Distributed Lag model
+prediction,time_series,continuous,ardl,none,,Autoregressive Distributed Lag model
+association,multivariate_ts,continuous,var,none,,Vector Autoregression
+association,panel,continuous,ar,none,correlated,Fixed Effects or First Differences
+association,panel,continuous,ar,none,uncorrelated,Random Effects
+association,panel,continuous,ar,none,time_shocks,Two-way Fixed Effects
+causal,cross_sectional,continuous,ar,randomized,,Randomized experiment / A-B test
+causal,panel,continuous,ar,did,,Difference-in-Differences
+causal,cross_sectional,continuous,ar,iv,,Instrumental Variables / Two-Stage Least Squares
+causal,cross_sectional,continuous,ar,none,,No credible causal design identified yet
+descriptive,cross_sectional,continuous,ar,none,,Descriptive analysis
+prediction,cross_sectional,count,ar,none,,Count-data model outside the current workflow set
+association,cross_sectional,nominal,ar,none,,Nominal-outcome model outside the current workflow set
