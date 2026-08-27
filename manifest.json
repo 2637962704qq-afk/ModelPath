@@ -1027,10 +1027,10 @@
   },
   "files": {
     "app.R": {
-      "checksum": "4c5f969f5650abf3a98a0cccc030cb7d"
+      "checksum": "4e19a1f5349f1cdbb3571d3d6325b084"
     },
     "model_logic.R": {
-      "checksum": "7e074f34ce56ef29ed29054d621f83df"
+      "checksum": "9ce22e28deee137950d91888263bce05"
     },
     "README.html": {
       "checksum": "9074169033b155af64125cd23987bfc5"
@@ -1039,7 +1039,7 @@
       "checksum": "e3d6412e6e8982676a631c630c10730c"
     },
     "tests/logic_cases.csv": {
-      "checksum": "c5d3115303bcc7bc5c6f9b54117b0d17"
+      "checksum": "a197a72319a79bc1588f0482a07cae6d"
     },
     "www/styles.css": {
       "checksum": "0f08330b7f763f4ac5c77c7990592608"

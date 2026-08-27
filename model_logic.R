@@ -10,12 +10,78 @@ result <- function(primary, candidates, why, checks, evaluation, workflow, cauti
   )
 }
 
+structure_label <- function(structure) {
+  labels <- c(
+    cross_sectional = "cross-sectional",
+    time_series = "time-series",
+    multivariate_ts = "multivariate time-series",
+    panel = "panel",
+    repeated_cs = "repeated cross-section"
+  )
+  label <- labels[[structure]]
+  if (is.null(label)) structure else unname(label)
+}
+
+structure_setting <- function(structure) {
+  paste("a", structure_label(structure), "setting")
+}
+
+causal_structure_checks <- function(structure) {
+  switch(
+    structure,
+    cross_sectional = c("Confirm the sampling unit", "Choose standard errors that match the assignment or sampling design"),
+    time_series = c("Confirm the treatment date and time index", "Account for serial dependence across periods"),
+    multivariate_ts = c("Confirm synchronized time indexes", "Account for dynamic dependence across series"),
+    panel = c("Verify unique unit-time keys", "Account for repeated observations within units", "Cluster standard errors at the unit or assignment level when appropriate"),
+    repeated_cs = c("Confirm that individuals are not tracked over time", "Audit sample-composition shifts across periods", "Use time indicators and design-appropriate standard errors"),
+    character(0)
+  )
+}
+
+causal_outcome_checks <- function(outcome) {
+  switch(
+    outcome,
+    continuous = c("Confirm the continuous outcome scale and units"),
+    binary = c("Define which event equals 1", "Interpret estimates as probability effects"),
+    character(0)
+  )
+}
+
+unsupported_causal_outcome <- function(outcome, structure, causal_design) {
+  outcome_name <- switch(
+    outcome,
+    count = "count",
+    ordered = "ordered",
+    nominal = "nominal",
+    outcome
+  )
+  design_name <- switch(
+    causal_design,
+    randomized = "randomized experiment",
+    did = "DID",
+    iv = "IV / 2SLS",
+    "causal"
+  )
+  article <- if (grepl("^[aeiou]", outcome_name)) "An" else "A"
+
+  result(
+    primary = paste("Causal", outcome_name, "outcome model outside the current workflow set"),
+    candidates = c("Outcome-specific causal model", "Course-approved alternative before estimation"),
+    why = paste("The selected", design_name, "workflow currently covers continuous or binary outcomes.", article, outcome_name, "outcome needs a model that matches its distribution."),
+    checks = c("Keep the identification argument separate from the outcome model", causal_structure_checks(structure), "Choose a model compatible with the outcome type"),
+    evaluation = c("Design credibility", "Model-specific fit and uncertainty", "Sensitivity to alternative outcome specifications"),
+    workflow = "Extend the causal workflow before modeling",
+    caution = "Do not default to DID, 2SLS, or experimental OLS when the causal outcome requires a distribution-specific model."
+  )
+}
+
 unsupported_outcome <- function(outcome, context) {
+  context_text <- structure_setting(context)
   if (outcome == "count") {
     return(result(
       primary = "Count-data model outside the current workflow set",
       candidates = c("Poisson regression", "Negative binomial regression"),
-      why = paste("The outcome is a count in a", context, "setting. A numeric outcome is not automatically suitable for OLS."),
+      why = paste0("The outcome is a count in ", context_text, ". A numeric outcome is not automatically suitable for OLS."),
       checks = c("Check exposure and zero frequency", "Compare the mean and variance", "Decide whether overdispersion or excess zeros are present"),
       evaluation = c("Out-of-sample deviance", "MAE", "Calibration by predicted-count range"),
       workflow = "Extend the workflow set before modeling",
@@ -26,7 +92,7 @@ unsupported_outcome <- function(outcome, context) {
   result(
     primary = "Nominal-outcome model outside the current workflow set",
     candidates = c("Multinomial logistic regression"),
-    why = paste("The outcome contains unordered categories in a", context, "setting."),
+    why = paste0("The outcome contains unordered categories in ", context_text, "."),
     checks = c("Confirm categories have no natural order", "Audit rare classes", "Define a reference category"),
     evaluation = c("Confusion matrix", "Macro-averaged metrics", "Probability calibration"),
     workflow = "Extend the workflow set before modeling",
@@ -52,12 +118,16 @@ recommend_model <- function(purpose,
   }
 
   if (purpose == "causal") {
+    if (outcome %in% c("count", "ordered", "nominal")) {
+      return(unsupported_causal_outcome(outcome, structure, causal_design))
+    }
+
     if (causal_design == "randomized") {
       return(result(
         primary = "Randomized experiment / A-B test",
         candidates = c("Difference in means", "Experimental OLS", "Covariate-adjusted experimental OLS"),
         why = "Treatment was randomly assigned, so the assignment mechanism identifies the causal effect.",
-        checks = c("Confirm the randomization unit", "Audit the treatment-control ratio", "Check baseline balance", "Inspect noncompliance, attrition, and spillovers"),
+        checks = c("Confirm the randomization unit", "Audit the treatment-control ratio", "Check baseline balance", "Inspect noncompliance, attrition, and spillovers", causal_structure_checks(structure), causal_outcome_checks(outcome)),
         evaluation = c("Intent-to-treat estimate", "Confidence interval", "Minimum meaningful effect", "Guardrail outcomes"),
         workflow = "Randomized Experiment / A-B Test Workflow",
         caution = "Cluster standard errors at the randomization level when assignment is clustered."
@@ -69,7 +139,7 @@ recommend_model <- function(purpose,
         primary = "Difference-in-Differences (DID)",
         candidates = c("Raw 2x2 DID", "DID regression", "Event study when multiple periods are available"),
         why = "The design has treatment and comparison groups observed before and after treatment.",
-        checks = c("Define treatment and control groups", "Confirm the policy date", "Plot multiple pre-treatment periods", "Check anticipation, spillovers, and simultaneous policies"),
+        checks = c("Define treatment and control groups", "Confirm the policy date", "Plot multiple pre-treatment periods", "Check anticipation, spillovers, and simultaneous policies", causal_structure_checks(structure), causal_outcome_checks(outcome)),
         evaluation = c("ATT estimate", "Clustered confidence interval", "Parallel-trends evidence", "Targeted placebo and robustness checks"),
         workflow = "Difference-in-Differences Workflow",
         caution = "An interaction term alone does not create causal identification; parallel trends and design quality do."
@@ -81,7 +151,7 @@ recommend_model <- function(purpose,
         primary = "Instrumental Variables / Two-Stage Least Squares",
         candidates = c("OLS baseline", "First stage", "Reduced form", "2SLS"),
         why = "The key explanatory variable is endogenous and a proposed instrument may isolate exogenous variation.",
-        checks = c("Explain the source of endogeneity", "Defend relevance", "Defend independence and the exclusion restriction", "Check first-stage strength and instrument variation"),
+        checks = c("Explain the source of endogeneity", "Defend relevance", "Defend independence and the exclusion restriction", "Check first-stage strength and instrument variation", causal_structure_checks(structure), causal_outcome_checks(outcome)),
         evaluation = c("2SLS estimate and robust confidence interval", "First-stage F statistic or appropriate weak-IV statistic", "Falsification checks", "LATE interpretation when applicable"),
         workflow = "IV / 2SLS Workflow",
         caution = "Instrument validity is primarily a research-design argument; it cannot be proven by significance alone."
@@ -92,7 +162,7 @@ recommend_model <- function(purpose,
       primary = "No credible causal design identified yet",
       candidates = c("Reframe as association", "Find a randomized, DID, or IV design"),
       why = "A causal question requires an identification strategy, not only a regression model.",
-      checks = c("Identify the treatment or exposure", "State the counterfactual", "List likely confounders", "Look for a defensible source of exogenous variation"),
+      checks = c("Identify the treatment or exposure", "State the counterfactual", "List likely confounders", "Look for a defensible source of exogenous variation", causal_structure_checks(structure), causal_outcome_checks(outcome)),
       evaluation = c("Credibility of identification assumptions", "Sensitivity to alternative explanations"),
       workflow = "Return to research-design selection",
       caution = "Do not describe an ordinary regression coefficient as causal."

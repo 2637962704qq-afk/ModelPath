@@ -61,24 +61,21 @@ ui <- fluidPage(
           )
         ),
 
-        conditionalPanel(
-          condition = "input.purpose != 'causal'",
+        div(
+          class = "question-card",
+          div(class = "question-number", "02"),
           div(
-            class = "question-card",
-            div(class = "question-number", "02"),
-            div(
-              h3("What is the data structure?"),
-              selectInput(
-                "structure", NULL,
-                choices = c(
-                  "Cross-sectional - many units, one period" = "cross_sectional",
-                  "Time series - one unit or aggregate, many periods" = "time_series",
-                  "Multivariate time series - several series over time" = "multivariate_ts",
-                  "Panel - the same units repeat over time" = "panel",
-                  "Repeated cross-section - different units each period" = "repeated_cs"
-                ),
-                selected = "cross_sectional"
-              )
+            h3("What is the data structure?"),
+            selectInput(
+              "structure", NULL,
+              choices = c(
+                "Cross-sectional - many units, one period" = "cross_sectional",
+                "Time series - one unit or aggregate, many periods" = "time_series",
+                "Multivariate time series - several series over time" = "multivariate_ts",
+                "Panel - the same units repeat over time" = "panel",
+                "Repeated cross-section - different units each period" = "repeated_cs"
+              ),
+              selected = "cross_sectional"
             )
           )
         ),
@@ -216,16 +213,30 @@ ui <- fluidPage(
 )
 
 server <- function(input, output, session) {
-  recommendation <- eventReactive(input$go, {
-    current_purpose <- input$purpose
-    current_structure <- input$structure %||% "cross_sectional"
-    current_outcome <- input$outcome
-    current_dynamics <- input$dynamics %||% "ar"
-    current_causal_design <- input$causal_design %||% "none"
+  current_signature <- reactive({
     panel_effect <- input$panel_effects %||% "unclear"
+    list(
+      purpose = input$purpose %||% "prediction",
+      structure = input$structure %||% "cross_sectional",
+      outcome = input$outcome %||% "continuous",
+      dynamics = input$dynamics %||% "ar",
+      causal_design = input$causal_design %||% "none",
+      panel_effect = panel_effect,
+      panel_time_shocks = isTRUE(input$panel_time_shocks)
+    )
+  })
+
+  recommendation <- eventReactive(input$go, {
+    signature <- current_signature()
+    current_purpose <- signature$purpose
+    current_structure <- signature$structure
+    current_outcome <- signature$outcome
+    current_dynamics <- signature$dynamics
+    current_causal_design <- signature$causal_design
+    panel_effect <- signature$panel_effect
     panel_strategy <- c(
       if (panel_effect %in% c("correlated", "uncorrelated")) panel_effect,
-      if (isTRUE(input$panel_time_shocks)) "time_shocks"
+      if (isTRUE(signature$panel_time_shocks)) "time_shocks"
     )
 
     rec <- recommend_model(
@@ -238,8 +249,10 @@ server <- function(input, output, session) {
     )
     rec$inputs <- list(
       purpose = current_purpose,
+      structure = current_structure,
       outcome = current_outcome
     )
+    rec$signature <- signature
     rec
   }, ignoreNULL = TRUE)
 
@@ -257,6 +270,16 @@ server <- function(input, output, session) {
     rec <- recommendation()
     req(rec)
 
+    if (!identical(rec$signature, current_signature())) {
+      return(div(
+        class = "empty-result stale-result",
+        div(class = "status-dot"),
+        div(class = "eyebrow light", "INPUTS CHANGED"),
+        h2("Generate a new recommendation for the current answers."),
+        p("The previous result is hidden so it is not confused with your updated selections.")
+      ))
+    }
+
     div(
       class = "result-stack",
       div(
@@ -272,6 +295,8 @@ server <- function(input, output, session) {
         class = "result-summary",
         span(class = "summary-label", "Research purpose"),
         strong(choice_label(rec$inputs$purpose)),
+        span(class = "summary-label", "Data structure"),
+        strong(structure_label(rec$inputs$structure)),
         span(class = "summary-label", "Outcome"),
         strong(tools::toTitleCase(rec$inputs$outcome))
       ),

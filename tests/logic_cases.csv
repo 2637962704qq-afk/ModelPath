@@ -13,6 +13,8 @@ causal,cross_sectional,continuous,ar,randomized,,Randomized experiment / A-B tes
 causal,panel,continuous,ar,did,,Difference-in-Differences
 causal,cross_sectional,continuous,ar,iv,,Instrumental Variables / Two-Stage Least Squares
 causal,cross_sectional,continuous,ar,none,,No credible causal design identified yet
+causal,cross_sectional,count,ar,randomized,,Causal count outcome model outside the current workflow set
+causal,panel,nominal,ar,did,,Causal nominal outcome model outside the current workflow set
 descriptive,cross_sectional,continuous,ar,none,,Descriptive analysis
 prediction,cross_sectional,count,ar,none,,Count-data model outside the current workflow set
 association,cross_sectional,nominal,ar,none,,Nominal-outcome model outside the current workflow set
